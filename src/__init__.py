@@ -1,5 +1,12 @@
-# RHIZO-NET Source Package
-__version__ = "0.1.0"
-__project__ = "RHIZO-NET: Root Health and Integrated Zonal Optimization Network via Edaphic Topology"
+"""RHIZO-NET: Root Health and Integrated Zonal Optimization Network."""
 
-from .pipeline import RhizoNetPipeline, RhizoPredictionResult
+__version__ = "0.2.0"
+__all__ = ["RhizoNetPipeline", "RhizoPredictionResult", "__version__"]
+
+
+def __getattr__(name: str):
+    if name in ("RhizoNetPipeline", "RhizoPredictionResult"):
+        from .pipeline import RhizoNetPipeline, RhizoPredictionResult
+
+        return RhizoNetPipeline if name == "RhizoNetPipeline" else RhizoPredictionResult
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

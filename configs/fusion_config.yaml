@@ -6,8 +6,8 @@ model:
   
   # GNN Encoder (PyG 2.0 - processes root topology graph)
   gnn:
-    type: "GAT"           # Graph Attention Network
-    in_channels: 8        # Node features (tortuosity, intensity, length, etc.)
+    type: "GAT"           # Graph Attention Network (or RhizoGraphFormer)
+    in_channels: 8        # Node features (coords, degree, length, tortuosity, tip, junction, radial)
     hidden_channels: 64
     out_channels: 128     # Pooled embedding dimension
     num_layers: 3
@@ -17,15 +17,15 @@ model:
     
   # PyTorch Frame (multi-modal tabular fusion)
   tensor_frame:
-    # Numerical columns (SoilGrids features)
+    # Numerical columns (SoilGrids features + Root topology)
     numerical_features:
-      - "bulk_density"    # bdod → kg/dm³
-      - "cec"             # mmol(c)/kg → cmol(c)/kg
-      - "clay"            # g/kg → %
-      - "nitrogen"        # cg/kg → g/kg
-      - "soc"             # dg/kg → g/kg
-      - "ph"              # phh2o (no conversion)
-      - "volumetric_water"  # wv0033 (volume %)
+      - "bulk_density"    # bdod (cg/cm^3 -> kg/dm^3, *0.01)
+      - "cec"             # cec (mmol(c)/kg -> cmol(c)/kg, *0.1)
+      - "clay"            # clay (g/kg -> %, *0.1)
+      - "nitrogen"        # nitrogen (cg/kg -> g/kg, *0.01)
+      - "soc"             # soc (dg/kg -> g/kg, *0.1)
+      - "ph"              # phh2o (pH*10 -> pH, *0.1)
+      - "volumetric_water"  # wv0033 (vol permille -> vol %, *0.1)
       # Root topology features (numerical)
       - "mean_tortuosity"
       - "mean_branch_length"
@@ -38,35 +38,24 @@ model:
       - "mean_pixel_intensity"
       - "stdev_pixel_intensity"
       
-    # Embedding columns (GNN output)
     embedding_dim: 128
-    
-    # Categorical columns
     categorical_features:
-      - "crop_species"     # e.g., wheat, peanut, barley, sorghum, turmeric
-      - "growth_stage"     # e.g., seedling, vegetative, flowering, maturity
-      - "soil_texture"     # e.g., clay, loam, sandy, silt
+      - "crop_species"
+      - "growth_stage"
       
-    # Timestamp columns
-    timestamp_features:
-      - "planting_date"
-      - "imaging_date"
-    
-    # Architecture
     hidden_dim: 256
-    num_layers: 3
-    attention_heads: 4
+    num_layers: 2
+    attention_groups: 8
     dropout: 0.3
 
-  # Classification head
   classifier:
-    num_classes: 5        # Optimal, N-Def, P-Def, K-Def, Micronutrient-Def
+    num_classes: 5
     class_names:
       - "optimal"
       - "nitrogen_deficiency"
       - "phosphorus_deficiency"
       - "potassium_deficiency"
-      - "micronutrient_deficiency"  # Zn/Fe combined
+      - "micronutrient_deficiency"
 
 training:
   batch_size: 32
@@ -75,18 +64,13 @@ training:
   weight_decay: 0.001
   scheduler: "cosine"
   warmup_epochs: 3
-  
-  # Focal Loss for imbalanced classes
   loss:
     type: "focal"
-    alpha: [0.2, 0.3, 0.2, 0.15, 0.15]  # Class weights
+    alpha: [0.2, 0.3, 0.2, 0.15, 0.15]
     gamma: 2.0
-    
-  # Cross-validation
   cv_folds: 5
   
 data:
-  # SoilGrids depth intervals
   depth_intervals:
     - "0-5cm"
     - "5-15cm"
@@ -94,13 +78,11 @@ data:
     - "30-60cm"
     - "60-100cm"
     - "100-200cm"
-    
-  # Unit conversions (SoilGrids mapped units → conventional)
   conversions:
-    bdod: 0.01            # cg/cm³ → kg/dm³ (÷100)
-    cec: 0.1              # mmol(c)/kg → cmol(c)/kg (÷10)
-    clay: 0.1             # g/kg → % (÷10)
-    nitrogen: 0.01        # cg/kg → g/kg (÷100)
-    soc: 0.1              # dg/kg → g/kg (÷10)
-    phh2o: 0.1            # pH×10 → pH (÷10)
-    wv0033: 0.1           # v‰ → v% (÷10)
+    bdod: 0.01
+    cec: 0.1
+    clay: 0.1
+    nitrogen: 0.01
+    soc: 0.1
+    phh2o: 0.1
+    wv0033: 0.1

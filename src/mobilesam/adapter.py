@@ -1,135 +1,140 @@
 """
-MobileSAM Adapter for RHIZO-NET
-================================
+MobileSAM Adapter for RHIZO-NET (Stage 3: Uncertainty Routing)
+=============================================================
 
-Provides a fallback segmentation path using MobileSAM when the
-primary CNN models (RhizoUNet, etc.) have low confidence.
-
-The adapter wraps MobileSAM's prompt-based segmentation with automatic
-prompt generation from CNN confidence maps.
+Routes ambiguous patches (foreground confidence < threshold or normalized binary
+Shannon entropy > entropy_threshold) to a MobileSAM prompt-based refiner.
 """
 
+from pathlib import Path
+import numpy as np
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-import numpy as np
-from pathlib import Path
+
+
+def compute_mask_confidence_and_entropy(probs: torch.Tensor):
+    """
+    Compute per-sample foreground-calibrated confidence and normalized binary entropy.
+
+    Args:
+        probs: Tensor of shape ``[B, 1, H, W]`` in ``[0, 1]``.
+
+    Returns:
+        (confidence [B], entropy [B])
+    """
+    eps = 1e-6
+    p = probs.clamp(eps, 1.0 - eps)
+    # Normalized binary Shannon entropy per pixel in [0, 1] (base 2)
+    pixel_entropy = -(p * torch.log2(p) + (1.0 - p) * torch.log2(1.0 - p))
+    certainty = torch.abs(2.0 * p - 1.0)
+
+    active = (p > 0.1).float()
+    active_count = active.sum(dim=[1, 2, 3])
+    fg_conf = (certainty * active).sum(dim=[1, 2, 3]) / (active_count + eps)
+    fg_ent = (pixel_entropy * active).sum(dim=[1, 2, 3]) / (active_count + eps)
+
+    confidence = torch.where(active_count > 0, fg_conf, certainty.mean(dim=[1, 2, 3]))
+    entropy = torch.where(active_count > 0, fg_ent, pixel_entropy.mean(dim=[1, 2, 3]))
+    return confidence, entropy
 
 
 class MobileSAMAdapter(nn.Module):
-    """
-    Adapter that routes low-confidence predictions to MobileSAM.
+    """Uncertainty-gated fallback adapter wrapping MobileSAM."""
 
-    Pipeline:
-    1. Primary model (e.g., RhizoUNet) produces segmentation + confidence
-    2. If mean confidence < threshold, MobileSAM is invoked
-    3. MobileSAM receives automatic prompts from CNN attention maps
-    4. Final output is a confidence-weighted blend of both predictions
-
-    Args:
-        primary_model: Primary segmentation model (RhizoUNet, etc.)
-        mobilesam_weights: Path to mobile_sam.pt weights
-        confidence_threshold: Routing threshold (default: 0.5)
-    """
-
-    def __init__(self, primary_model, mobilesam_weights=None, confidence_threshold=0.5):
+    def __init__(
+        self,
+        primary_model: nn.Module,
+        mobilesam_weights: str = None,
+        confidence_threshold: float = 0.50,
+        entropy_threshold: float = 0.45,
+    ):
         super().__init__()
         self.primary = primary_model
         self.confidence_threshold = confidence_threshold
+        self.entropy_threshold = entropy_threshold
         self.sam_loaded = False
 
-        # Try to load MobileSAM
         if mobilesam_weights and Path(mobilesam_weights).exists():
             self._load_mobilesam(mobilesam_weights)
 
-    def _load_mobilesam(self, weights_path):
-        """Load MobileSAM model."""
+    def _load_mobilesam(self, weights_path: str) -> None:
         try:
-            # Try ultralytics SAM
             from ultralytics import SAM
+
             self.sam_model = SAM(weights_path)
             self.sam_loaded = True
-            print(f"✓ MobileSAM loaded from: {weights_path}")
         except ImportError:
             try:
-                # Try mobile_sam direct import
                 from mobile_sam import sam_model_registry, SamPredictor
-                model_type = "vit_t"
-                sam = sam_model_registry[model_type](checkpoint=weights_path)
+
+                sam = sam_model_registry["vit_t"](checkpoint=weights_path)
                 self.sam_predictor = SamPredictor(sam)
                 self.sam_loaded = True
-                print(f"✓ MobileSAM loaded (direct) from: {weights_path}")
             except ImportError:
-                print("⚠ MobileSAM not available. Install with: pip install mobile-sam or ultralytics")
                 self.sam_loaded = False
 
-    def generate_point_prompts(self, confidence_map, num_points=5):
-        """
-        Generate point prompts from regions where CNN is most uncertain.
-        These points guide MobileSAM to focus on ambiguous areas.
-        """
-        # Find regions of high uncertainty (confidence near 0.5)
-        uncertainty = 1 - torch.abs(confidence_map - 0.5) * 2  # 1 = most uncertain
-        uncertainty_np = uncertainty.squeeze().cpu().numpy()
-
-        # Sample points weighted by uncertainty
-        flat = uncertainty_np.flatten()
-        flat = flat / (flat.sum() + 1e-8)
+    def generate_point_prompts(self, prob_map: torch.Tensor, num_points: int = 5) -> np.ndarray:
+        """Sample up to ``num_points`` ``(x, y)`` prompts weighted by pixel uncertainty."""
+        uncertainty = 1.0 - torch.abs(prob_map - 0.5) * 2.0
+        uncertainty_np = uncertainty.detach().squeeze().cpu().numpy()
+        if uncertainty_np.ndim != 2:
+            uncertainty_np = uncertainty_np.reshape(prob_map.shape[-2], prob_map.shape[-1])
 
         h, w = uncertainty_np.shape
-        indices = np.random.choice(len(flat), size=num_points, replace=False, p=flat)
-        points = np.array([(idx % w, idx // w) for idx in indices])
+        flat = np.clip(uncertainty_np.ravel(), a_min=0.0, a_max=None)
+        total = float(flat.sum())
+        if total <= 1e-8:
+            # Uniform deterministic grid fallback
+            ys = np.linspace(h * 0.2, h * 0.8, num_points, dtype=int)
+            xs = np.full(num_points, w // 2, dtype=int)
+            return np.stack([xs, ys], axis=1)
 
-        return points
+        probs = flat / total
+        nonzero = int(np.count_nonzero(probs > 0))
+        k = min(num_points, max(nonzero, 1))
+        replace = nonzero < k
+        indices = np.random.choice(len(probs), size=k, replace=replace, p=probs)
+        return np.array([(int(idx % w), int(idx // w)) for idx in indices])
 
-    def forward(self, images, force_sam=False):
-        """
-        Forward pass with confidence-based routing.
-
-        Args:
-            images: [B, 3, H, W] tensor
-            force_sam: Force MobileSAM usage regardless of confidence
-
-        Returns:
-            segmentation mask [B, 1, H, W]
-        """
-        # Step 1: Primary model prediction
+    def forward(self, images: torch.Tensor, force_sam: bool = False) -> torch.Tensor:
         with torch.no_grad() if not self.training else torch.enable_grad():
-            primary_logits = self.primary(images)
+            raw_out = self.primary(images)
+            primary_logits = raw_out[0] if isinstance(raw_out, tuple) else raw_out
             primary_probs = torch.sigmoid(primary_logits)
-            confidence = primary_probs.mean(dim=[1, 2, 3])  # Per-image confidence
+            confidence, entropy = compute_mask_confidence_and_entropy(primary_probs)
 
-        # Step 2: Check confidence and route
-        if not force_sam and (not self.sam_loaded or confidence.min() > self.confidence_threshold):
+        needs_sam = (confidence < self.confidence_threshold) | (entropy > self.entropy_threshold)
+        if not force_sam and (not self.sam_loaded or not bool(needs_sam.any())):
             return primary_logits
 
-        # Step 3: For low-confidence images, use MobileSAM
         outputs = []
         for i in range(images.size(0)):
-            if confidence[i] > self.confidence_threshold and not force_sam:
-                outputs.append(primary_logits[i:i+1])
-            elif self.sam_loaded:
-                try:
-                    sam_mask = self._run_mobilesam(images[i], primary_probs[i])
-                    # Blend: confidence-weighted combination
-                    alpha = confidence[i].clamp(0.2, 0.8)
-                    blended = alpha * primary_probs[i:i+1] + (1 - alpha) * sam_mask
-                    outputs.append(torch.logit(blended.clamp(1e-6, 1 - 1e-6)))
-                except Exception:
-                    outputs.append(primary_logits[i:i+1])
-            else:
-                outputs.append(primary_logits[i:i+1])
+            if (not needs_sam[i] and not force_sam) or not self.sam_loaded:
+                outputs.append(primary_logits[i : i + 1])
+                continue
+
+            try:
+                sam_mask = self._run_mobilesam(images[i], primary_probs[i])
+                alpha = confidence[i].clamp(0.2, 0.8)
+                blended = alpha * primary_probs[i : i + 1] + (1.0 - alpha) * sam_mask
+                outputs.append(torch.logit(blended.clamp(1e-6, 1.0 - 1e-6)))
+            except Exception:
+                outputs.append(primary_logits[i : i + 1])
 
         return torch.cat(outputs, dim=0)
 
-    def _run_mobilesam(self, image_tensor, confidence_map):
-        """Run MobileSAM on a single image with auto-generated prompts."""
-        # Convert to numpy
-        image_np = (image_tensor.permute(1, 2, 0).cpu().numpy() * 255).astype(np.uint8)
+    def _run_mobilesam(self, image_tensor: torch.Tensor, prob_map: torch.Tensor) -> torch.Tensor:
+        # Un-normalize approximately into uint8 [0, 255] if standardized
+        img = image_tensor.detach().permute(1, 2, 0).cpu().numpy()
+        if img.min() < 0.0 or img.max() <= 1.0:
+            img_min, img_max = img.min(), img.max()
+            if img_max > img_min:
+                img = (img - img_min) / (img_max - img_min)
+        image_np = np.clip(img * 255.0, 0, 255).astype(np.uint8)
 
-        # Generate prompts from uncertain regions
-        points = self.generate_point_prompts(confidence_map)
-        labels = np.ones(len(points))  # All positive prompts
+        points = self.generate_point_prompts(prob_map)
+        labels = np.ones(len(points), dtype=np.int32)
 
         if hasattr(self, "sam_predictor"):
             self.sam_predictor.set_image(image_np)
@@ -138,21 +143,14 @@ class MobileSAMAdapter(nn.Module):
                 point_labels=labels,
                 multimask_output=True,
             )
-            # Use highest-scoring mask
-            best_idx = scores.argmax()
-            mask = masks[best_idx]
+            mask = masks[int(scores.argmax())]
         elif hasattr(self, "sam_model"):
             results = self.sam_model.predict(image_np, points=points, labels=labels)
             mask = results[0].masks.data[0].cpu().numpy()
         else:
-            return confidence_map.unsqueeze(0)
+            return prob_map.unsqueeze(0)
 
-        mask_tensor = torch.from_numpy(mask.astype(np.float32)).unsqueeze(0).unsqueeze(0)
-        mask_tensor = mask_tensor.to(image_tensor.device)
-
-        # Resize to match input
+        mask_tensor = torch.from_numpy(mask.astype(np.float32)).unsqueeze(0).unsqueeze(0).to(image_tensor.device)
         if mask_tensor.shape[2:] != image_tensor.shape[1:]:
-            mask_tensor = F.interpolate(mask_tensor, size=image_tensor.shape[1:],
-                                         mode="bilinear", align_corners=False)
-
+            mask_tensor = F.interpolate(mask_tensor, size=image_tensor.shape[1:], mode="bilinear", align_corners=False)
         return mask_tensor

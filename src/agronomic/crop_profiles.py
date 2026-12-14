@@ -2,12 +2,8 @@
 TNAU Crop Profiles & Blanket Recommendations
 ===========================================
 
-Defines blanket NPK recommendations for key crops according to TNAU guidelines:
-- Turmeric (Curcuma longa)
-- Irrigated Sorghum (Sorghum bicolor)
-- Hybrid Tomato (Solanum lycopersicum)
-- Rainfed Groundnut (Arachis hypogaea)
-- African Marigold (Tagetes erecta)
+Blanket NPK schedules calibrated to TNAU Crop Production Guides plus canonical
+aliases and explicit error handling for unknown crops.
 """
 
 from typing import Dict, Any
@@ -42,7 +38,7 @@ CROP_PROFILES = {
         "blanket_npk_kg_ha": {"N": 25, "P2O5": 50, "K2O": 75},
         "gypsum_kg_ha": 400,
         "gypsum_das": 45,
-        "notes": "Requires 400 kg/ha Gypsum at 45 DAS to encourage pod formation.",
+        "notes": "Requires 400 kg/ha Gypsum at 45 DAS to encourage pod formation (suppress if calcareous pH >= 8.2).",
     },
     "african_marigold": {
         "name": "African Marigold",
@@ -52,10 +48,43 @@ CROP_PROFILES = {
         "top_dress_das": 45,
         "notes": "Apply basal NPK, followed by 45 kg N/ha top dressing at 45 DAS.",
     },
+    "wheat": {
+        "name": "Wheat",
+        "scientific_name": "Triticum aestivum",
+        "blanket_npk_kg_ha": {"N": 120, "P2O5": 60, "K2O": 40},
+        "split_n": "50:50% at basal and crown-root initiation (21 DAS)",
+        "notes": "Apply 50% N + full P & K basally; top-dress 50% N at CRI stage (21 DAS).",
+    },
+}
+
+CROP_ALIASES = {
+    "sorghum": "sorghum_irrigated",
+    "tomato": "tomato_hybrid",
+    "groundnut": "groundnut_rainfed",
+    "marigold": "african_marigold",
+}
+
+SPECIES_TO_ID = {
+    "sorghum_irrigated": 0,
+    "tomato_hybrid": 1,
+    "turmeric": 2,
+    "groundnut_rainfed": 3,
+    "african_marigold": 4,
+    "wheat": 5,
 }
 
 
-def get_crop_profile(crop_key: str) -> Dict[str, Any]:
-    """Retrieve TNAU crop profile."""
-    crop_clean = crop_key.lower().replace(" ", "_")
-    return CROP_PROFILES.get(crop_clean, CROP_PROFILES["sorghum_irrigated"])
+def resolve_crop_key(crop_key: str) -> str:
+    """Resolve user-provided crop name or alias to canonical profile key."""
+    clean = crop_key.strip().lower().replace(" ", "_")
+    return CROP_ALIASES.get(clean, clean)
+
+
+def get_crop_profile(crop_key: str, allow_default_fallback: bool = False) -> Dict[str, Any]:
+    """Retrieve TNAU crop profile; raises ValueError if unknown unless fallback enabled."""
+    canonical = resolve_crop_key(crop_key)
+    if canonical in CROP_PROFILES:
+        return CROP_PROFILES[canonical]
+    if allow_default_fallback:
+        return CROP_PROFILES["sorghum_irrigated"]
+    raise ValueError(f"Unknown crop '{crop_key}'. Supported crops: {sorted(CROP_PROFILES.keys())}")

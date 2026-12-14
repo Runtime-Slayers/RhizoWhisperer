@@ -1,9 +1,9 @@
 """
 Skeletonization Module using skan & skimage
-============================================
+==========================================
 
-Performs fast Numba/C-accelerated skeletonization of binary root segmentation masks
-and prunes spurious small spur branches.
+Performs 1-pixel morphological skeletonization and full-branch spur pruning
+(removing terminal spur paths without severing junction nodes).
 """
 
 import numpy as np
@@ -20,41 +20,51 @@ def skeletonize_root_mask(
     Skeletonize a binary root mask to 1-pixel wide centerlines.
 
     Args:
-        mask: Binary mask [H, W] (boolean or uint8)
-        min_size: Minimum pixel area to keep (filters isolated noise blobs)
-        prune_spurs: Whether to remove short artifact spurs
-        spur_length_threshold: Max spur length in pixels to remove
+        mask: Binary or probability mask ``[H, W]``.
+        min_size: Minimum connected component area in pixels.
+        prune_spurs: Remove short terminal (degree-1) artifact branches.
+        spur_length_threshold: Maximum spur branch length in pixels to prune.
 
     Returns:
-        Binary skeleton image [H, W] (uint8 0/255 or bool)
+        Binary skeleton image ``[H, W]`` as uint8 (0 or 255).
     """
     binary = mask > 0.5 if mask.dtype in (np.float32, np.float64) else mask > 0
+    if not binary.any():
+        return np.zeros(mask.shape[:2], dtype=np.uint8)
 
-    # 1. Remove small noise blobs
     if min_size > 0:
         binary = remove_small_objects(binary, min_size=min_size)
 
-    # 2. Extract skeleton
+    if not binary.any():
+        return np.zeros(mask.shape[:2], dtype=np.uint8)
+
     skel = skeletonize(binary, method="lee")
 
-    # 3. Optional spur pruning using skan
     if prune_spurs and skel.any():
         try:
             from skan import Skeleton, summarize
+
             skan_skel = Skeleton(skel)
             summary = summarize(skan_skel)
+            spurs = summary[
+                (summary["branch-type"] == 1) & (summary["branch-distance"] < spur_length_threshold)
+            ]
 
-            # Identify short degree-1 branch spurs
-            spurs = summary[(summary["branch-type"] == 1) &
-                            (summary["branch-distance"] < spur_length_threshold)]
-
-            # Clear spur pixels from skeleton
             pruned_skel = skel.copy()
-            for _, row in spurs.iterrows():
-                node_idx = int(row["node-id-1"]) if "node-id-1" in row else None
-                if node_idx is not None and node_idx < len(skan_skel.coordinates):
-                    coord = skan_skel.coordinates[node_idx].astype(int)
-                    pruned_skel[coord[0], coord[1]] = False
+            junction_coords = set()
+            # Protect nodes with degree >= 3 from deletion
+            degrees = skan_skel.degrees
+            for idx, deg in enumerate(degrees):
+                if deg >= 3:
+                    r, c = skan_skel.coordinates[idx].astype(int)
+                    junction_coords.add((int(r), int(c)))
+
+            for branch_idx in spurs.index:
+                path_coords = skan_skel.path_coordinates(int(branch_idx))
+                for pt in path_coords:
+                    r, c = int(round(pt[0])), int(round(pt[1]))
+                    if (r, c) not in junction_coords:
+                        pruned_skel[r, c] = False
 
             return pruned_skel.astype(np.uint8) * 255
         except Exception:

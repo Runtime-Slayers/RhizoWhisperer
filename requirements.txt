@@ -1,0 +1,12 @@
+# Install architecture package first (local sibling or GitHub):
+# pip install -e ../RhizoWhisperer-Model-Architectures
+numpy>=1.24.0
+scipy>=1.10.0
+networkx>=3.0
+scikit-image>=0.21.0
+skan>=0.11.0
+pillow>=10.0.0
+pyyaml>=6.0
+requests>=2.31.0
+matplotlib>=3.7.0
+torch>=2.0.0

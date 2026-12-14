@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rhizo-whisperer"
+version = "0.2.0"
+description = "RHIZO-NET domain application pipeline for root topological phenotyping, SoilGrids edaphic fusion, TNAU agronomy, CARRS drought resilience, and RCS-Flux carbon economics."
+readme = "README.md"
+license = {text = "Apache-2.0"}
+requires-python = ">=3.10"
+authors = [
+    {name = "Bhavanam Rajendra Reddy"},
+    {name = "Boddu Saran", email = "saran.boddu777@gmail.com"},
+    {name = "Muthuraman Ramanathan"},
+    {name = "Palakurthi K S S S S Srihari Likith"},
+]
+dependencies = [
+    "rhizo-architectures @ git+https://github.com/Runtime-Slayers/RhizoWhisperer-Model-Architectures.git",
+    "numpy>=1.24.0",
+    "scipy>=1.10.0",
+    "networkx>=3.0",
+    "scikit-image>=0.21.0",
+    "skan>=0.11.0",
+    "pillow>=10.0.0",
+    "pyyaml>=6.0",
+    "requests>=2.31.0",
+    "matplotlib>=3.7.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=7.4.0"]
+sam = ["ultralytics>=8.0.0"]
+
+[tool.setuptools.packages.find]
+include = ["src*"]
