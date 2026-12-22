@@ -1,0 +1,32 @@
+{
+  "@context": "https://doi.org/10.5063/schema/codemeta-2.0",
+  "@type": "SoftwareSourceCode",
+  "name": "RhizoWhisperer: RHIZO-NET Root Health & Edaphic Topology Optimization Network",
+  "description": "RHIZO-NET: Root Health & Integrated Zonal Optimization Network via Edaphic Topology. Deep learning, topology graph phenotyping, and climate-adaptive precision agriculture.",
+  "codeRepository": "https://github.com/Runtime-Slayers/RhizoWhisperer",
+  "issueTracker": "https://github.com/Runtime-Slayers/RhizoWhisperer/issues",
+  "version": "0.2.0",
+  "dateModified": "2026-12-22",
+  "dateCreated": "2026-12-22",
+  "author": [
+    {
+      "@type": "Person",
+      "@id": "https://orcid.org/0009-0006-4010-050X",
+      "givenName": "Saran",
+      "familyName": "Boddu",
+      "affiliation": {
+        "@type": "Organization",
+        "name": "Amrita School of Artificial Intelligence, Amrita Vishwa Vidyapeetham, Coimbatore"
+      }
+    },
+    {
+      "@type": "Person",
+      "name": "Anti"
+    }
+  ],
+  "license": "https://spdx.org/licenses/Apache-2.0",
+  "programmingLanguage": "Python",
+  "keywords": [
+    "rhizowhisperer"
+  ]
+}

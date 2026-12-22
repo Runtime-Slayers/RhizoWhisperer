@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+type: software
+title: "RhizoWhisperer: RHIZO-NET Root Health & Edaphic Topology Optimization Network"
+authors:
+  - family-names: "Boddu"
+    given-names: "Saran"
+    orcid: "https://orcid.org/0009-0006-4010-050X"
+    affiliation: "Amrita School of Artificial Intelligence, Amrita Vishwa Vidyapeetham, Coimbatore"
+  - name: "Anti"
+version: "0.2.0"
+date-released: 2026-12-22
+license: Apache-2.0
+repository-code: "https://github.com/Runtime-Slayers/RhizoWhisperer"
+keywords:
+  - "rhizowhisperer"

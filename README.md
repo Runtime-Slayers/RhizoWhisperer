@@ -1,5 +1,25 @@
 # RhizoWhisperer: RHIZO-NET Root Health & Edaphic Topology Optimization Network
 
+<!-- STANDARDS_BADGES_START -->
+[![CI](https://github.com/Runtime-Slayers/RhizoWhisperer/actions/workflows/ci.yml/badge.svg)](https://github.com/Runtime-Slayers/RhizoWhisperer/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/Runtime-Slayers/RhizoWhisperer/actions/workflows/codeql.yml/badge.svg)](https://github.com/Runtime-Slayers/RhizoWhisperer/actions/workflows/codeql.yml)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/Runtime-Slayers/RhizoWhisperer/badge)](https://scorecard.dev/viewer/?uri=github.com/Runtime-Slayers/RhizoWhisperer)
+[![fair-software.eu (3/5)](https://img.shields.io/badge/fair--software.eu-%E2%97%8F%20%20%E2%97%8F%20%20%E2%97%8B%20%20%E2%97%8F%20%20%E2%97%8B-yellow)](https://fair-software.eu)
+[![REUSE status](https://api.reuse.software/badge/github.com/Runtime-Slayers/RhizoWhisperer)](https://api.reuse.software/info/github.com/Runtime-Slayers/RhizoWhisperer)
+[![codecov](https://codecov.io/gh/Runtime-Slayers/RhizoWhisperer/graph/badge.svg)](https://codecov.io/gh/Runtime-Slayers/RhizoWhisperer)
+[![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Runtime-Slayers/RhizoWhisperer/blob/main/notebooks/01_data_preparation.ipynb)
+[![Binder](https://mybinder.org/badge_logo.svg)](https://mybinder.org/v2/gh/Runtime-Slayers/RhizoWhisperer/HEAD)
+<!-- ZENODO_DOI_BADGE -->
+<!-- SWHID_BADGE -->
+<!-- RRID_BADGE -->
+<!-- BIOTOOLS_BADGE -->
+<!-- OSF_BADGE -->
+<!-- OPENSSF_BEST_PRACTICES_BADGE -->
+<!-- READTHEDOCS_BADGE -->
+<!-- PREPRINT_OR_JOSS_BADGE -->
+<!-- STANDARDS_BADGES_END -->
+
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 [![Python: 3.10+](https://img.shields.io/badge/Python-3.10%2B-green.svg)](https://www.python.org/)
 [![PyTorch: 2.0+](https://img.shields.io/badge/PyTorch-2.0%2B-ee4c2c.svg)](https://pytorch.org/)
