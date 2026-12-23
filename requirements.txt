@@ -1,5 +1,4 @@
-# Install architecture package first (local sibling or GitHub):
-# pip install -e ../RhizoWhisperer-Model-Architectures
+# Architecture dependency is declared in pyproject.toml and installed with the project.
 numpy>=1.24.0
 scipy>=1.10.0
 networkx>=3.0
