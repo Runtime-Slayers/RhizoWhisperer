@@ -14,8 +14,16 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
+      - name: Checkout RhizoWhisperer
         uses: actions/checkout@v4
+        with:
+          path: RhizoWhisperer
+
+      - name: Checkout RhizoWhisperer-Model-Architectures
+        uses: actions/checkout@v4
+        with:
+          repository: Runtime-Slayers/RhizoWhisperer-Model-Architectures
+          path: RhizoWhisperer-Model-Architectures
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -23,6 +31,7 @@ jobs:
           python-version: "3.11"
 
       - name: Install dependencies
+        working-directory: RhizoWhisperer
         run: |
           python -m pip install --upgrade pip
           pip install ruff mypy pytest pytest-cov
@@ -30,14 +39,17 @@ jobs:
           if [ -f pyproject.toml ] && grep -q '^\[project\]' pyproject.toml; then pip install -e . --no-deps || true; fi
 
       - name: Lint with Ruff
+        working-directory: RhizoWhisperer
         run: ruff check .
         continue-on-error: true
 
       - name: Type check with Mypy
+        working-directory: RhizoWhisperer
         run: mypy .
         continue-on-error: true
 
       - name: Run pytest with coverage
+        working-directory: RhizoWhisperer
         run: |
           pytest --cov=. --cov-report=xml || { rc=$?; if [ $rc -eq 5 ]; then echo "No tests collected"; exit 0; else exit $rc; fi; }
         continue-on-error: false
@@ -47,4 +59,5 @@ jobs:
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           slug: Runtime-Slayers/RhizoWhisperer
+          directory: RhizoWhisperer
           fail_ci_if_error: false
