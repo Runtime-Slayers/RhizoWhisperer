@@ -59,64 +59,12 @@
 ## Installation & Quickstart
 
 ```bash
-# 1. Install architecture package (sibling checkout or GitHub)
-pip install -e ../RhizoWhisperer-Model-Architectures
+# 1. Clone this repository
+git clone [https://github.com/Runtime-Slayers/RhizoWhisperer.git](https://github.com/Runtime-Slayers/RhizoWhisperer.git)
+cd RhizoWhisperer
 
-# 2. Install domain pipeline
+# 2. Install the companion architecture package directly from GitHub
+pip install git+[https://github.com/Runtime-Slayers/RhizoWhisperer-Model-Architectures.git](https://github.com/Runtime-Slayers/RhizoWhisperer-Model-Architectures.git)
+
+# 3. Install the domain pipeline
 pip install -e .
-```
-
-```python
-from src.pipeline import RhizoNetPipeline
-
-pipeline = RhizoNetPipeline(model_type="rhizo_attention_net")
-result = pipeline.predict(
-    image="root_sample.png",
-    lat=11.0168,
-    lon=76.9558,
-    crop_name="sorghum_irrigated",
-)
-print(result.deficiency_class)
-print(result.agronomic_recommendation["prescribed_recommendation_npk"])
-print(result.climate_resilience["drought_resilience_index"])
-print(result.carbon_sequestration["co2_equivalent_tons_ha"])
-```
-
----
-
-## Stage-by-Stage Technical Documentation (`docs/stages/`)
-
-Every pipeline stage has a dedicated technical engineering brief PDF in [`docs/stages/`](docs/stages/):
-1. `Stage_01_Multi_Dataset_Ingestion_and_Preprocessing.pdf`
-2. `Stage_02_Deep_Root_Segmentation_and_Training.pdf`
-3. `Stage_03_MobileSAM_Uncertainty_Routing.pdf`
-4. `Stage_04_Skeletonization_and_GRSR_Reconstruction.pdf`
-5. `Stage_05_Morphometric_and_Topological_Extraction.pdf`
-6. `Stage_06_Graph_Representation_and_Encoding.pdf`
-7. `Stage_07_SoilGrids_and_MultiModal_Fusion.pdf`
-8. `Stage_08_TNAU_Agronomic_Recommendation_Engine.pdf`
-9. `Stage_09_CARRS_Climate_Drought_Simulation.pdf`
-10. `Stage_10_RCS_Flux_Carbon_and_Economic_ROI.pdf`
-
----
-
-## Verification Tests
-
-```bash
-python -m unittest discover -s tests -v
-```
-
----
-
-## License & Citation
-Licensed under the **Apache License 2.0** (see [`LICENSE`](LICENSE)).
-
-```bibtex
-@software{sepas1609_rhizowhisperer,
-  title={Runtime-Slayers/RhizoWhisperer: RhizoWhisperer},
-  author={sepas1609},
-  publisher={Zenodo},
-  doi={10.5281/zenodo.21532160},
-  year={2026}
-}
-```
